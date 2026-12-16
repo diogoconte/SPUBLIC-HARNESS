@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Conector RAMO4S · B1 → S/4HANA</title>
+<style>
+ :root{--fg:#1d2430;--mut:#5b6575;--bd:#d6dbe3;--bg:#f6f7f9;--ac:#0b5cad;--ok:#1d7a3a;--err:#b42318}
+ *{box-sizing:border-box} body{margin:0;font:14px/1.45 system-ui,Segoe UI,Arial,sans-serif;color:var(--fg);background:var(--bg)}
+ header{background:#0f2a4a;color:#fff;padding:14px 24px} header h1{margin:0;font-size:18px} header p{margin:2px 0 0;opacity:.8;font-size:13px}
+ main{max-width:1000px;margin:0 auto;padding:16px 24px 48px}
+ fieldset{background:#fff;border:1px solid var(--bd);border-radius:8px;margin:0 0 16px;padding:12px 16px 16px} legend{font-weight:600;padding:0 6px}
+ label{display:block;font-size:12px;color:var(--mut);margin:8px 0 2px} input,select,textarea{width:100%;padding:7px 8px;border:1px solid var(--bd);border-radius:6px;font:inherit}
+ textarea{min-height:110px;font-family:ui-monospace,Consolas,monospace;font-size:12px}
+ .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:0 16px}
+ .bar{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:center}
+ button{background:var(--ac);color:#fff;border:0;border-radius:6px;padding:8px 14px;font:inherit;cursor:pointer} button.sec{background:#fff;color:var(--ac);border:1px solid var(--ac)} button:disabled{opacity:.5;cursor:default}
+ .msg{margin-top:10px;padding:8px 10px;border-radius:6px;background:#eef3fa;white-space:pre-wrap} .msg.ok{background:#e8f5ec;color:var(--ok)} .msg.err{background:#fdecea;color:var(--err)}
+ table{border-collapse:collapse;width:100%;margin-top:10px;font-size:12px} th,td{border-bottom:1px solid var(--bd);padding:4px 6px;text-align:left;vertical-align:top} th{background:#f0f2f5}
+ .scroll{max-height:320px;overflow:auto} .note{color:var(--mut);font-size:12px}
+</style>
+</head>
+<body>
+<header><h1>Conector RAMO4S · SAP Business One → S/4HANA Cloud</h1><p>Extrai do Service Layer, lê tabelas auxiliares e envia lotes às APIs do S/4HANA.</p></header>
+<main>
+<fieldset><legend>Acesso ao conector</legend>
+ <div class="grid">
+  <div><label for="tok">Token do conector (CONNECTOR_TOKEN)</label><input id="tok" type="password" autocomplete="off" placeholder="Em 127.0.0.1 sem token, deixe vazio"></div>
+  <div><label for="pb1">Perfil B1</label><select id="pb1"></select></div>
+  <div><label for="ps4">Perfil S/4</label><select id="ps4"></select></div>
+ </div>
+ <div class="bar"><button id="load">Carregar perfis</button><span class="note">As senhas ficam no conector. Esta tela só envia o nome do perfil.</span></div>
+ <div id="m0" class="msg" hidden></div>
+</fieldset>
+
+<fieldset><legend>1. Extração do SAP Business One</legend>
+ <div class="bar"><button data-b1="test" class="sec">Testar conexão</button><button data-b1="Items">Extrair produtos (Items)</button><button data-b1="BusinessPartners">Extrair parceiros (BusinessPartners)</button></div>
+ <p class="note">O arquivo baixado é importado no extrator, tela Extração, opção “JSON do Service Layer”.</p>
+ <div id="m1" class="msg" hidden></div>
+</fieldset>
+
+<fieldset><legend>2. S/4HANA: teste e tabelas auxiliares</legend>
+ <div class="grid">
+  <div><label for="sp">Caminho do serviço (vazio = o do perfil)</label><input id="sp" placeholder="/sap/opu/odata/sap/API_PRODUCT_SRV"></div>
+  <div><label for="es">Entity set (CDS)</label><input id="es" placeholder="I_Plant"></div>
+  <div><label for="sel">Campos (código, descrição)</label><input id="sel" placeholder="Plant,PlantName"></div>
+ </div>
+ <div class="bar"><button id="s4test" class="sec">Testar serviço</button><button id="s4read">Ler tabela</button><button id="s4copy" class="sec" disabled>Copiar para colar no extrator</button></div>
+ <div id="m2" class="msg" hidden></div><div id="t2" class="scroll"></div>
+</fieldset>
+
+<fieldset><legend>3. Envio ao S/4HANA</legend>
+ <div class="grid">
+  <div><label for="ent">Objeto</label><select id="ent"><option value="A_Product|/sap/opu/odata/sap/API_PRODUCT_SRV">Produtos · A_Product</option><option value="A_BusinessPartner|/sap/opu/odata/sap/API_BUSINESS_PARTNER">Parceiros · A_BusinessPartner</option></select></div>
+  <div><label for="lf">Arquivo do lote (JSON)</label><input id="lf" type="file" accept=".json,application/json"></div>
+ </div>
+ <label for="lt">Ou cole o lote copiado em “Planilha e API → Copiar lote completo (JSON)”</label><textarea id="lt"></textarea>
+ <div class="bar"><button id="sim" class="sec">Simular (não grava)</button><button id="post">Enviar ao S/4HANA</button><button id="dl" class="sec" disabled>Baixar resultado</button></div>
+ <div id="m3" class="msg" hidden></div><div id="t3" class="scroll"></div>
+</fieldset>
+</main>
+<script>
+const $=s=>document.querySelector(s);
+let lastRows=[],lastSel=[],lastPost=null;
+function show(id,text,kind){const m=$(id);m.hidden=false;m.className='msg'+(kind?' '+kind:'');m.textContent=text}
+async function call(op,body){
+ const r=await fetch('api/'+op,{method:'POST',headers:{'Content-Type':'application/json',...($('#tok').value?{Authorization:'Bearer '+$('#tok').value}:{})},body:JSON.stringify(body||{})});
+ const j=await r.json().catch(()=>({error:'Resposta inválida do conector (HTTP '+r.status+')'}));
+ if(!r.ok)throw new Error(j.error||('HTTP '+r.status));return j}
+function opts(sel,list){sel.replaceChildren(...list.map(p=>{const o=document.createElement('option');o.value=p.name;o.textContent=p.name+' · '+(p.url||p.tenant||'');return o}))}
+function download(name,obj){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(obj,null,1)],{type:'application/json'}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
+function table(el,rows,cols){const t=document.createElement('table');const h=t.createTHead().insertRow();cols.forEach(c=>{const th=document.createElement('th');th.textContent=c;h.appendChild(th)});const b=t.createTBody();rows.slice(0,500).forEach(r=>{const tr=b.insertRow();cols.forEach(c=>{tr.insertCell().textContent=r[c]==null?'':typeof r[c]==='object'?JSON.stringify(r[c]):String(r[c])})});el.replaceChildren(t)}
+async function busy(btn,fn){btn.disabled=true;try{await fn()}finally{btn.disabled=false}}
+
+$('#load').onclick=e=>busy(e.target,async()=>{try{const p=await call('listar_perfis');opts($('#pb1'),p.b1);opts($('#ps4'),p.s4);show('#m0',`${p.b1.length} perfil(is) B1 e ${p.s4.length} perfil(is) S/4 carregados.`,'ok')}catch(x){show('#m0',x.message,'err')}});
+
+document.querySelectorAll('[data-b1]').forEach(b=>b.onclick=e=>busy(e.target,async()=>{
+ const profile=$('#pb1').value;if(!profile)return show('#m1','Carregue e escolha um perfil B1.','err');
+ const k=e.target.dataset.b1;
+ try{
+  if(k==='test'){const r=await call('b1_testar_conexao',{profile});return show('#m1',`Conexão OK em ${r.ms} ms. Versão do Service Layer: ${r.version??'não informada'}.`,'ok')}
+  show('#m1','Extraindo '+k+'…');const r=await call('b1_extrair',{profile,entity:k});
+  download(`b1-${k}-${profile}-${r.extractedAt.slice(0,10)}.json`,{value:r.value});
+  show('#m1',`${r.count} registros extraídos em ${(r.ms/1000).toFixed(1)} s (${r.pages} página(s)).${r.truncated?' Atenção: limite de registros atingido.':''} Arquivo baixado.`,'ok')
+ }catch(x){show('#m1',x.message,'err')}}));
+
+$('#s4test').onclick=e=>busy(e.target,async()=>{try{const r=await call('s4_testar_conexao',{profile:$('#ps4').value,...($('#sp').value?{servicePath:$('#sp').value}:{})});show('#m2',`Serviço OK (OData ${r.odataVersion}, ${r.ms} ms). Entity sets: ${r.entitySets.slice(0,30).join(', ')}${r.entitySets.length>30?'…':''}`,'ok')}catch(x){show('#m2',x.message,'err')}});
+$('#s4read').onclick=e=>busy(e.target,async()=>{try{
+ lastSel=$('#sel').value.split(',').map(s=>s.trim()).filter(Boolean);
+ const r=await call('s4_ler_tabela',{profile:$('#ps4').value,entitySet:$('#es').value.trim(),...($('#sp').value?{servicePath:$('#sp').value}:{}),...(lastSel.length?{select:lastSel.join(',')}:{})});
+ lastRows=r.rows;const cols=lastSel.length?lastSel:Object.keys(r.rows[0]||{});table($('#t2'),r.rows,cols);$('#s4copy').disabled=!r.rows.length;
+ show('#m2',`${r.count} linhas lidas de ${r.entitySet}.`,'ok')}catch(x){show('#m2',x.message,'err')}});
+$('#s4copy').onclick=async()=>{const cols=lastSel.length?lastSel:Object.keys(lastRows[0]||{});const tsv=lastRows.map(r=>cols.slice(0,2).map(c=>String(r[c]??'')).join('\t')).join('\n');await navigator.clipboard.writeText(tsv);show('#m2','Copiado (código e descrição separados por tabulação). Cole na tela Tabelas auxiliares do extrator.','ok')};
+
+async function lote(){let t=$('#lt').value.trim();const f=$('#lf').files[0];if(f)t=await f.text();if(!t)throw new Error('Informe o lote (arquivo ou texto).');const j=JSON.parse(t);const a=Array.isArray(j)?j:(j.records||j.value);if(!Array.isArray(a)||!a.length)throw new Error('O lote precisa ser uma lista de registros.');return a}
+async function enviar(simulate,btn){await busy(btn,async()=>{try{
+ const records=await lote();const [entitySet,servicePath]=$('#ent').value.split('|');
+ if(!simulate&&!confirm(`Gravar ${records.length} registro(s) em ${entitySet} no S/4HANA do perfil ${$('#ps4').value}?`))return;
+ show('#m3',(simulate?'Simulando':'Enviando')+` ${records.length} registro(s)…`);
+ const r=await call('s4_enviar_registros',{profile:$('#ps4').value,servicePath:$('#sp').value||servicePath,entitySet,records,simulate});
+ lastPost=r;$('#dl').disabled=false;table($('#t3'),r.results,['index','sourceKey','status','key','message']);
+ show('#m3',r.simulated?`Simulação OK: conexão e token CSRF válidos para ${r.total} registro(s). Nada foi gravado.`:`${r.created} criado(s), ${r.failed} com erro, de ${r.total}.`,r.failed?'err':'ok')
+}catch(x){show('#m3',x.message,'err')}})}
+$('#sim').onclick=e=>enviar(true,e.target);$('#post').onclick=e=>enviar(false,e.target);
+$('#dl').onclick=()=>lastPost&&download('resultado-envio-s4.json',lastPost);
+</script>
+</body>
+</html>

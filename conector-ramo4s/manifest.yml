@@ -1,0 +1,13 @@
+# SAP BTP, Cloud Foundry: cf push (rascunho, a validar no subaccount da RAMO 4)
+# Senhas e token vão por "cf set-env", nunca neste arquivo.
+applications:
+  - name: conector-ramo4s
+    memory: 256M
+    instances: 1
+    buildpacks: [nodejs_buildpack]
+    command: node src/server.js
+    health-check-type: http
+    health-check-http-endpoint: /health
+    env:
+      HOST: 0.0.0.0
+      CONNECTOR_CONFIG: config.json

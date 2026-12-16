@@ -1,0 +1,4 @@
+node_modules/
+conector-ramo4s/config.json
+.env
+*.log

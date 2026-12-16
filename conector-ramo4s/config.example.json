@@ -1,0 +1,32 @@
+{
+  "allowedHosts": ["b1server.cliente.local", "*.s4hana.cloud.sap"],
+  "b1": {
+    "CLIENTE_PRD": {
+      "url": "https://b1server.cliente.local:50000/b1s/v1",
+      "companyDb": "SBO_CLIENTE",
+      "user": "manager",
+      "passwordEnv": "B1_CLIENTE_PRD_PASSWORD",
+      "tls": { "caFile": "C:/ramo4/certs/b1-ca.pem" }
+    }
+  },
+  "s4": {
+    "PRODUTOS": {
+      "tenant": "https://my404561-api.s4hana.cloud.sap",
+      "servicePath": "/sap/opu/odata/sap/API_PRODUCT_SRV",
+      "user": "COMM_USER_PRODUCT",
+      "passwordEnv": "S4_PRODUTOS_PASSWORD"
+    },
+    "PARCEIROS": {
+      "tenant": "https://my404561-api.s4hana.cloud.sap",
+      "servicePath": "/sap/opu/odata/sap/API_BUSINESS_PARTNER",
+      "user": "COMM_USER_BP",
+      "passwordEnv": "S4_PARCEIROS_PASSWORD"
+    },
+    "AUXILIARES": {
+      "tenant": "https://my404561-api.s4hana.cloud.sap",
+      "servicePath": "/sap/opu/odata/sap/ZR4S_AUX_SRV",
+      "user": "COMM_USER_AUX",
+      "passwordEnv": "S4_AUX_PASSWORD"
+    }
+  }
+}
