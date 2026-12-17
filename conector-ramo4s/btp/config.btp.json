@@ -15,7 +15,11 @@
       "url": "https://solucoes.ramo.com.br:444/b1s/v2",
       "companyDbEnv": "RAMO_B1_COMPANYDB",
       "userEnv": "RAMO_B1_USER",
-      "passwordEnv": "RAMO_B1_PASSWORD"
+      "passwordEnv": "RAMO_B1_PASSWORD",
+      "tls": {
+        "insecure": true,
+        "_motivo": "Certificado de solucoes.ramo.com.br:444 expirado (2026-12-17). Remover depois de renovar."
+      }
     }
   },
   "s4": {
