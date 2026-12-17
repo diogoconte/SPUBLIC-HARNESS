@@ -56,6 +56,20 @@ function findUser(login) {
 }
 // Hash fixo para gastar o mesmo tempo quando o usuário não existe.
 const DUMMY = hashPassword(crypto.randomBytes(8).toString('hex'));
+// Senha do consultor: hash no config (passwordHash) ou variável de ambiente
+// (passwordEnv, ex.: definida com cf set-env no BTP). Compara sempre em tempo constante.
+const envHashes = new Map();
+function userPasswordOk(user, pw) {
+  let stored = user?.passwordHash;
+  if (!stored && user?.passwordEnv && process.env[user.passwordEnv]) {
+    const plain = process.env[user.passwordEnv];
+    if (!envHashes.has(user.passwordEnv) || envHashes.get(user.passwordEnv).plain !== plain) {
+      envHashes.set(user.passwordEnv, { plain, hash: hashPassword(plain) });
+    }
+    stored = envHashes.get(user.passwordEnv).hash;
+  }
+  return checkPassword(pw, stored || DUMMY) && Boolean(stored);
+}
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -129,7 +143,7 @@ ${error ? `<div class="err" role="alert">${esc(error)}</div>` : ''}
       if (!req || req.typ !== 'login' || req.exp < now()) return res.status(400).type('html').send('Pedido de login expirado. Volte ao claude.ai e conecte de novo.');
       req.token = body.req;
       const user = findUser(body.login);
-      const ok = checkPassword(body.password, user?.passwordHash || DUMMY) && !!user && !user.disabled;
+      const ok = userPasswordOk(user, body.password) && !!user && !user.disabled;
       if (!ok) return res.status(401).type('html').send(loginPage(req, 'Usuário ou senha incorretos.'));
       sweep();
       const code = crypto.randomBytes(32).toString('base64url');

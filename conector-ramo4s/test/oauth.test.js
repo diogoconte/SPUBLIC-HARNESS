@@ -18,12 +18,12 @@ before(async () => {
   mock = await startMock();
   const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'r4o-')), 'config.json');
   fs.writeFileSync(f, JSON.stringify({
-    users: [{ login: 'djo', name: 'Djo', passwordHash: hashPassword('senha-forte-123') }, { login: 'ex', passwordHash: hashPassword('outra-senha-123'), disabled: true }],
-    s4: { PRODUTOS: { tenant: mock.base, servicePath: '/sap/opu/odata/sap/API_PRODUCT_SRV', user: 'COMM', passwordEnv: 'O_S4_PW' } },
+    users: [{ login: 'djo', name: 'Djo', passwordHash: hashPassword('senha-forte-123') }, { login: 'ex', passwordHash: hashPassword('outra-senha-123'), disabled: true }, { login: 'ana', passwordEnv: 'O_USER_ANA' }, { login: 'semsenha', passwordEnv: 'O_NAO_DEFINIDA' }],
+    s4: { PRODUTOS: { tenant: mock.base, servicePath: '/sap/opu/odata/sap/API_PRODUCT_SRV', userEnv: 'O_S4_USER', passwordEnv: 'O_S4_PW' } },
   }));
   const port = await freePort();
   base = `http://127.0.0.1:${port}`;
-  Object.assign(process.env, { CONNECTOR_CONFIG: f, O_S4_PW: 'pw', HOST: '127.0.0.1', PORT: String(port), PUBLIC_URL: base, OAUTH_SECRET: 'x'.repeat(40) });
+  Object.assign(process.env, { CONNECTOR_CONFIG: f, O_S4_PW: 'pw', O_S4_USER: 'COMM', O_USER_ANA: 'senha-da-ana-123', HOST: '127.0.0.1', PORT: String(port), PUBLIC_URL: base, OAUTH_SECRET: 'x'.repeat(40) });
   delete process.env.CONNECTOR_TOKEN;
   const { app } = await import('../src/server.js');
   await new Promise((r) => { srv = app.listen(port, '127.0.0.1', r); });
@@ -115,4 +115,14 @@ test('token adulterado é recusado', async () => {
 test('client_id adulterado não autoriza', async () => {
   const r = await fetch(`${base}/authorize?${form({ response_type: 'code', client_id: clientId + 'x', redirect_uri: CALLBACK, code_challenge: 'a'.repeat(43), code_challenge_method: 'S256' })}`, { redirect: 'manual' });
   assert.notEqual(r.status, 200);
+});
+
+test('senha do consultor por variável de ambiente (cf set-env)', async () => {
+  const reg = await (await fetch(base + '/register', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ redirect_uris: [CALLBACK], token_endpoint_auth_method: 'none' }) })).json();
+  const page = await (await fetch(`${base}/authorize?${form({ response_type: 'code', client_id: reg.client_id, redirect_uri: CALLBACK, code_challenge: 'a'.repeat(43), code_challenge_method: 'S256' })}`)).text();
+  const reqTok = page.match(/name="req" value="([^"]+)"/)[1];
+  const login = (l, pw) => fetch(base + '/login', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: form({ req: reqTok, login: l, password: pw }), redirect: 'manual' });
+  assert.equal((await login('ana', 'senha-da-ana-123')).status, 302);
+  assert.equal((await login('ana', 'errada')).status, 401);
+  assert.equal((await login('semsenha', '')).status, 401, 'variável não definida não libera login');
 });

@@ -1,0 +1,26 @@
+{
+  "allowedHosts": ["*.s4hana.cloud.sap"],
+  "users": [
+    { "login": "djo", "name": "Djo", "passwordEnv": "R4S_USER_DJO" }
+  ],
+  "s4": {
+    "MY404561_PRODUTOS": {
+      "tenant": "https://my404561-api.s4hana.cloud.sap",
+      "servicePath": "/sap/opu/odata/sap/API_PRODUCT_SRV",
+      "userEnv": "MY404561_PRODUTOS_USER",
+      "passwordEnv": "MY404561_PRODUTOS_PASSWORD"
+    },
+    "MY404561_PARCEIROS": {
+      "tenant": "https://my404561-api.s4hana.cloud.sap",
+      "servicePath": "/sap/opu/odata/sap/API_BUSINESS_PARTNER",
+      "userEnv": "MY404561_PARCEIROS_USER",
+      "passwordEnv": "MY404561_PARCEIROS_PASSWORD"
+    },
+    "MY404561_AUX": {
+      "tenant": "https://my404561-api.s4hana.cloud.sap",
+      "servicePath": "/sap/opu/odata/sap/ZR4S_AUX_SRV",
+      "userEnv": "MY404561_AUX_USER",
+      "passwordEnv": "MY404561_AUX_PASSWORD"
+    }
+  }
+}

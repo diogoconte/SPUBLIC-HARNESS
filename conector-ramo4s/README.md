@@ -21,6 +21,10 @@ Formas de rodar:
 
 ## Publicar no SAP BTP (Cloud Foundry) e cadastrar no claude.ai
 
+**Subaccount da RAMO 4 (us10-001, space R4S):** já está tudo pronto em `manifest.yml` e `btp/`. Na pasta `conector-ramo4s`, rode `powershell -ExecutionPolicy Bypass -File btp\deploy-btp.ps1`. O script faz login, envia o app, gera os segredos, pergunta as senhas (escondidas) e inicia o conector em `https://r4s-conector-ramo4s.cfapps.us10-001.hana.ondemand.com`. Senhas de consultor e usuários de comunicação podem vir de variáveis de ambiente (`passwordEnv` no usuário, `userEnv`/`passwordEnv` no perfil), sem hash no arquivo.
+
+Para outra subaccount, siga os passos abaixo.
+
 1. Crie o `config.json` a partir de `config.example.json`:
    - `users`: um item por consultor. Gere o hash da senha com `npm run hash-password` (a senha não é mostrada).
    - `s4`: um perfil por cliente e API (ex.: `CLIENTEX_PRODUTOS`, `CLIENTEX_PARCEIROS`, `CLIENTEX_AUX`), com tenant, caminho do serviço, usuário de comunicação e o nome da variável de ambiente da senha (`passwordEnv`).

@@ -1,8 +1,5 @@
-# SAP BTP, Cloud Foundry: cf push (rascunho, a validar no subaccount da RAMO 4).
-# Senhas e segredos vão por "cf set-env", nunca neste arquivo:
-#   cf set-env conector-ramo4s OAUTH_SECRET "<64 caracteres aleatórios>"
-#   cf set-env conector-ramo4s CONNECTOR_TOKEN "<token para a tela própria e a API REST>"
-#   cf set-env conector-ramo4s S4_PRODUTOS_PASSWORD "<senha do usuário de comunicação>"
+# SAP BTP, Cloud Foundry (us10-001, space R4S). Publicação: btp/deploy-btp.ps1.
+# Segredos e senhas vão por "cf set-env" (o script pergunta), nunca neste arquivo.
 applications:
   - name: conector-ramo4s
     memory: 256M
@@ -11,8 +8,11 @@ applications:
     command: node src/server.js
     health-check-type: http
     health-check-http-endpoint: /health
+    routes:
+      - route: r4s-conector-ramo4s.cfapps.us10-001.hana.ondemand.com
     env:
       HOST: 0.0.0.0
-      CONNECTOR_CONFIG: config.json
-      PUBLIC_URL: https://conector-ramo4s.cfapps.br10.hana.ondemand.com   # ajuste para a rota real
+      NODE_ENV: production
+      CONNECTOR_CONFIG: btp/config.btp.json
+      PUBLIC_URL: https://r4s-conector-ramo4s.cfapps.us10-001.hana.ondemand.com
       SERVER_TOOLS: listar_perfis,s4_testar_conexao,s4_ler_tabela,s4_enviar_registros
