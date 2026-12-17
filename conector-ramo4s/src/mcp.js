@@ -5,9 +5,11 @@ import { OPERATIONS, runOperation } from './operations.js';
 
 export const SERVER_NAME = 'conector-ramo4s';
 
-export function createMcpServer() {
+// tools: lista de nomes a expor (padrão: todas).
+export function createMcpServer({ tools } = {}) {
   const server = new McpServer({ name: SERVER_NAME, version: '0.1.0' });
   for (const [name, op] of Object.entries(OPERATIONS)) {
+    if (tools && !tools.includes(name)) continue;
     server.registerTool(
       name,
       {

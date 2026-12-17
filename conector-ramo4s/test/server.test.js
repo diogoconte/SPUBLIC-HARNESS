@@ -11,10 +11,9 @@ before(async () => {
   mock = await startMock();
   const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'r4s-')), 'config.json');
   fs.writeFileSync(f, JSON.stringify({ b1: { DEMO: { url: `${mock.base}/b1s/v1`, companyDb: 'SBO', user: 'manager', passwordEnv: 'S_B1_PW' } }, s4: {} }));
-  Object.assign(process.env, { CONNECTOR_CONFIG: f, S_B1_PW: 'b1pw', CONNECTOR_TOKEN: 'segredo-de-teste', HOST: '127.0.0.1' });
-  const { server } = await import('../src/server.js');
-  srv = server;
-  await new Promise((r) => srv.listen(0, '127.0.0.1', r));
+  Object.assign(process.env, { CONNECTOR_CONFIG: f, S_B1_PW: 'b1pw', CONNECTOR_TOKEN: 'segredo-de-teste', HOST: '127.0.0.1', SERVER_TOOLS: 'listar_perfis,b1_testar_conexao,b1_extrair,s4_testar_conexao,s4_ler_tabela,s4_enviar_registros' });
+  const { app } = await import('../src/server.js');
+  await new Promise((r) => { srv = app.listen(0, '127.0.0.1', r); });
   base = `http://127.0.0.1:${srv.address().port}`;
 });
 after(() => { srv.close(); mock.server.close(); });
@@ -38,6 +37,11 @@ test('REST: credenciais na chamada ficam desligadas no modo servidor', async () 
   const r = await fetch(base + '/api/b1_testar_conexao', { method: 'POST', headers: auth, body: JSON.stringify({ url: `${mock.base}/b1s/v1`, companyDb: 'X', user: 'u', password: 'b1pw' }) });
   assert.equal(r.status, 422);
   assert.match((await r.json()).error, /só aceita perfis/);
+});
+
+test('REST: operação fora de SERVER_TOOLS dá 404', async () => {
+  const r = await fetch(base + '/api/nao_existe', { method: 'POST', headers: auth, body: '{}' });
+  assert.equal(r.status, 404);
 });
 
 test('REST: campo desconhecido é recusado', async () => {

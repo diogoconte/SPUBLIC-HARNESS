@@ -1,12 +1,23 @@
 {
-  "allowedHosts": ["b1server.cliente.local", "*.s4hana.cloud.sap"],
+  "allowedHosts": [
+    "*.s4hana.cloud.sap"
+  ],
+  "users": [
+    {
+      "login": "djo",
+      "name": "Djo",
+      "passwordHash": "scrypt$...gere com: npm run hash-password"
+    }
+  ],
   "b1": {
     "CLIENTE_PRD": {
       "url": "https://b1server.cliente.local:50000/b1s/v1",
       "companyDb": "SBO_CLIENTE",
       "user": "manager",
       "passwordEnv": "B1_CLIENTE_PRD_PASSWORD",
-      "tls": { "caFile": "C:/ramo4/certs/b1-ca.pem" }
+      "tls": {
+        "caFile": "C:/ramo4/certs/b1-ca.pem"
+      }
     }
   },
   "s4": {

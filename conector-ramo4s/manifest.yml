@@ -1,9 +1,12 @@
-# SAP BTP, Cloud Foundry: cf push (rascunho, a validar no subaccount da RAMO 4)
-# Senhas e token vão por "cf set-env", nunca neste arquivo.
+# SAP BTP, Cloud Foundry: cf push (rascunho, a validar no subaccount da RAMO 4).
+# Senhas e segredos vão por "cf set-env", nunca neste arquivo:
+#   cf set-env conector-ramo4s OAUTH_SECRET "<64 caracteres aleatórios>"
+#   cf set-env conector-ramo4s CONNECTOR_TOKEN "<token para a tela própria e a API REST>"
+#   cf set-env conector-ramo4s S4_PRODUTOS_PASSWORD "<senha do usuário de comunicação>"
 applications:
   - name: conector-ramo4s
     memory: 256M
-    instances: 1
+    instances: 1            # códigos OAuth ficam em memória: mantenha 1 instância
     buildpacks: [nodejs_buildpack]
     command: node src/server.js
     health-check-type: http
@@ -11,3 +14,5 @@ applications:
     env:
       HOST: 0.0.0.0
       CONNECTOR_CONFIG: config.json
+      PUBLIC_URL: https://conector-ramo4s.cfapps.br10.hana.ondemand.com   # ajuste para a rota real
+      SERVER_TOOLS: listar_perfis,s4_testar_conexao,s4_ler_tabela,s4_enviar_registros

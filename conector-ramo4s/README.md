@@ -1,96 +1,102 @@
 # Conector RAMO4S · SAP Business One → S/4HANA Cloud Public Edition
 
-Serviço pequeno (Node.js 20+) que faz as chamadas que o extrator no claude.ai não consegue fazer sozinho:
+Serviço pequeno (Node.js 20+) que faz as chamadas que o extrator no claude.ai não consegue fazer sozinho. A página do artefato não pode chamar servidores externos; ela chama as ferramentas deste conector, e quem faz a chamada de rede é o claude.ai.
 
-| Ferramenta | O que faz |
-|---|---|
-| `listar_perfis` | Lista os perfis de conexão configurados (sem senhas). |
-| `b1_testar_conexao` | Login e logout no Service Layer do B1. |
-| `b1_extrair` | Extrai `Items` ou `BusinessPartners` (ou outra entidade), seguindo a paginação. Devolve `{ value: [...] }`, o formato que a tela Extração do extrator importa. |
-| `s4_testar_conexao` | Lê o documento do serviço OData no tenant com o usuário de comunicação e lista os entity sets. Explica 401/403/404. |
-| `s4_ler_tabela` | Lê uma CDS exposta via OData (I_Plant, I_StorageLocation, I_CompanyCode…) para as tabelas auxiliares. |
-| `s4_enviar_registros` | POST por registro em `A_Product` / `A_BusinessPartner`, com token CSRF e cookies, renovando o token se expirar. Aceita o lote de “Planilha e API → Copiar lote completo”. `simulate: true` não grava. |
+**Primeira versão (modo misto):** o S/4HANA vai pelo conector, publicado num servidor e cadastrado como conector personalizado no claude.ai, para qualquer consultor com acesso. O B1 entra no extrator por arquivo JSON do Service Layer.
 
-As mesmas operações ficam disponíveis de três formas:
+| Ferramenta | O que faz | No servidor |
+|---|---|---|
+| `listar_perfis` | Lista os perfis de conexão configurados (sem senhas). | sim |
+| `s4_testar_conexao` | Lê o documento do serviço OData no tenant com o usuário de comunicação e lista os entity sets. Explica 401/403/404. | sim |
+| `s4_ler_tabela` | Lê uma CDS exposta via OData (I_Plant, I_StorageLocation, I_CompanyCode…) para as tabelas auxiliares. | sim |
+| `s4_enviar_registros` | POST por registro em `A_Product` / `A_BusinessPartner`, com token CSRF e cookies, renovando o token se expirar. `simulate: true` não grava. | sim |
+| `b1_testar_conexao` | Login e logout no Service Layer do B1. | não (modo local) |
+| `b1_extrair` | Extrai `Items` ou `BusinessPartners`, seguindo a paginação. Devolve `{ value: [...] }`, o formato que o extrator importa. | não (modo local) |
 
-1. **MCP local (stdio)**: `node src/stdio.js`. Roda no computador do consultor, dentro da VPN do cliente.
-2. **MCP remoto**: `POST /mcp` no modo servidor.
-3. **API REST + tela própria**: `node src/server.js` abre `http://127.0.0.1:8787` com uma tela para extrair, ler tabelas e enviar lotes.
+Formas de rodar:
 
-## Como o artefato fala com o conector
+1. **Servidor com OAuth (padrão do extrator)**: `node src/server.js` com `PUBLIC_URL` e `OAUTH_SECRET`. Expõe `POST /mcp` para o claude.ai, com login dos consultores.
+2. **API REST + tela própria**: o mesmo servidor, em `/` e `/api/<operação>`, com `CONNECTOR_TOKEN`.
+3. **MCP local (stdio)**: `node src/stdio.js` no computador do consultor, com todas as ferramentas, inclusive B1. Só o dono do artefato consegue usar conectores locais no claude.ai, então este modo fica para testes e para a próxima versão do B1.
 
-O artefato roda no navegador do claude.ai, que bloqueia `fetch` para servidores externos. O caminho permitido é a capacidade **`mcp`** do artefato: a página chama ferramentas de um conector MCP do usuário, e quem faz a chamada de rede é o app Claude (local) ou o claude.ai (remoto), não a página.
+## Publicar no SAP BTP (Cloud Foundry) e cadastrar no claude.ai
 
-- **Modo local (recomendado para começar).** O consultor instala o conector no próprio computador e o registra como servidor MCP local no app Claude desktop. O artefato declara `host:conector-ramo4s` e chama `b1_extrair`, `s4_ler_tabela` etc. As chamadas ao B1 saem do computador do consultor, que já está na rede/VPN do cliente. Só funciona com o artefato aberto no app Claude desktop, não no navegador.
-- **Modo remoto.** O conector roda num servidor com HTTPS público (SAP BTP, nuvem da RAMO 4 ou DMZ do cliente) e é adicionado como conector personalizado no claude.ai. O claude.ai precisa alcançar a URL pela internet, então o B1 tem que estar acessível a partir desse servidor. **A confirmar:** o claude.ai exige OAuth ou URL sem autenticação para conectores personalizados; o token fixo (`CONNECTOR_TOKEN`) desta versão serve para a API REST e testes, mas provavelmente não para o cadastro no claude.ai.
-- **Sem artefato.** A tela própria do conector (`/`) faz tudo e troca arquivos com o extrator: baixa o JSON do B1 para importar, copia a tabela auxiliar para colar, e recebe o lote JSON copiado do extrator.
+1. Crie o `config.json` a partir de `config.example.json`:
+   - `users`: um item por consultor. Gere o hash da senha com `npm run hash-password` (a senha não é mostrada).
+   - `s4`: um perfil por cliente e API (ex.: `CLIENTEX_PRODUTOS`, `CLIENTEX_PARCEIROS`, `CLIENTEX_AUX`), com tenant, caminho do serviço, usuário de comunicação e o nome da variável de ambiente da senha (`passwordEnv`).
+   - `allowedHosts`: deixe `*.s4hana.cloud.sap` para o conector só chamar tenants SAP.
+2. Ajuste `PUBLIC_URL` no `manifest.yml` para a rota real do app e publique:
 
-## Instalação no computador do consultor (modo local, Windows)
-
-Pré-requisitos: [Node.js 20 ou mais novo](https://nodejs.org) e o app Claude desktop.
-
-1. Baixe o repositório e instale as dependências (PowerShell):
-
-   ```powershell
-   cd C:\Users\<você>
-   git clone https://github.com/diogoconte/SPUBLIC-HARNESS.git
-   cd SPUBLIC-HARNESS\conector-ramo4s
+   ```bash
    npm install
+   cf push --no-start
+   cf set-env conector-ramo4s OAUTH_SECRET "$(node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))")"
+   cf set-env conector-ramo4s CONNECTOR_TOKEN "<token da tela própria>"
+   cf set-env conector-ramo4s CLIENTEX_PRODUTOS_PASSWORD "<senha>"
+   cf start conector-ramo4s
    ```
 
-2. No app Claude desktop, abra Configurações → Desenvolvedor → Editar configuração. Isso abre `%APPDATA%\Claude\claude_desktop_config.json`. Inclua:
+3. Confira `https://<rota>/health`: deve mostrar `"oauth": true`.
+4. No claude.ai, em **Configurações → Conectores → Adicionar conector personalizado**:
+   - Nome: **`Conector RAMO4S`** (exatamente assim; é o nome que o extrator procura).
+   - URL: `https://<rota>/mcp`. Deixe client ID e secret em branco (o conector usa registro dinâmico).
+   - Ao conectar, abre a tela de login do conector: entre com o usuário de consultor.
+   - Numa organização Team/Enterprise, um admin pode adicionar o conector uma vez para todos.
+5. No extrator, em Cadastro do projeto, preencha o **Perfil no conector** de cada API (ex.: `CLIENTEX_PRODUTOS`) e use “Testar conexão”.
 
-   ```json
-   {
-     "mcpServers": {
-       "conector-ramo4s": {
-         "command": "node",
-         "args": ["C:\\Users\\<você>\\SPUBLIC-HARNESS\\conector-ramo4s\\src\\stdio.js"]
-       }
-     }
-   }
-   ```
+O claude.ai chama o conector a partir de `160.79.104.0/21`. Se houver firewall na frente, libere essa faixa.
 
-3. Feche e abra o app Claude. Em Configurações → Desenvolvedor, o `conector-ramo4s` deve aparecer como em execução.
-4. Conecte a VPN do cliente, abra o extrator **no app Claude desktop**, preencha o Cadastro do projeto (com as senhas) e use “Testar conexão”. Na primeira chamada o app pede para liberar o conector para a página. O envio ao S/4 pede confirmação a cada vez.
+Docker (fora do BTP): `docker build -t conector-ramo4s . && docker run -p 8787:8787 -e HOST=0.0.0.0 -e PUBLIC_URL=https://… -e OAUTH_SECRET=… -v $PWD/config.json:/app/config.json conector-ramo4s`.
 
-Nesse modo o artefato manda URL, usuário e senha digitados no Cadastro direto para o conector no seu computador; nada precisa de `config.json`. Perfis (abaixo) são opcionais e servem para a tela própria e o modo servidor.
+## Segurança
 
-No artefato, o conector se chama `host:conector-ramo4s`. Por enquanto só o dono do artefato consegue usar conectores locais, e só no app desktop: no navegador os botões mostram a mensagem de conector indisponível.
+- **Login OAuth embutido**: DCR, PKCE S256, access token de 1 hora, refresh token de 30 dias com rotação. Tokens assinados com `OAUTH_SECRET` (HMAC-SHA256); não há banco. Trocar o `OAUTH_SECRET` desconecta todos. Para tirar o acesso de um consultor, marque `"disabled": true` no `users` e reinicie.
+- **Senhas do S/4 ficam no conector**, em variáveis de ambiente apontadas por `passwordEnv`. O extrator e o claude.ai só enviam o nome do perfil. Credenciais digitadas na chamada ficam desligadas no modo servidor (ligue com `ALLOW_INLINE_CREDENTIALS=true` só se aceitar que elas passem pelo claude.ai).
+- `SERVER_TOOLS` limita as ferramentas expostas (padrão: só S/4).
+- Login com limite de 20 tentativas a cada 15 minutos por IP.
+- O conector nunca registra em log corpo, cabeçalhos ou senhas; registra o usuário que chamou cada `/mcp`.
+- Mantenha 1 instância: códigos de autorização e a detecção de reuso de refresh token ficam em memória.
 
-## Perfis e senhas
+## Modo local (opcional, inclui B1)
 
-`config.json` (ver `config.example.json`) guarda URLs, bases e usuários. A senha fica numa variável de ambiente indicada em `passwordEnv`, nunca no JSON e nunca no artefato. O artefato e o Claude enviam só o nome do perfil.
-
-- `allowedHosts`: lista de hosts que o conector pode chamar (aceita `*.s4hana.cloud.sap`). Recomendado em produção.
-- Credenciais digitadas na chamada (sem perfil): permitidas no modo local; desligadas no modo servidor, a menos que `ALLOW_INLINE_CREDENTIALS=true`.
-- Certificado autoassinado no Service Layer: informe o CA em `tls.caFile` do perfil. `tls.insecure: true` só para testes.
-- O conector nunca registra em log corpo, cabeçalhos ou senhas.
-
-## Modo servidor
-
-```bash
-CONNECTOR_TOKEN=um-segredo-longo HOST=0.0.0.0 PORT=8787 node src/server.js
+```powershell
+git clone https://github.com/diogoconte/SPUBLIC-HARNESS.git
+cd SPUBLIC-HARNESS\conector-ramo4s
+npm install
 ```
 
-Rotas: `GET /` (tela), `GET /health`, `GET /api/operacoes`, `POST /api/<operação>`, `POST /mcp`. Tudo menos `/` e `/health` exige `Authorization: Bearer <CONNECTOR_TOKEN>`. Sem token, o servidor só sobe em 127.0.0.1.
+No app Claude desktop, Configurações → Desenvolvedor → Editar configuração (`%APPDATA%\Claude\claude_desktop_config.json`):
 
-Exemplo:
-
-```bash
-curl -X POST http://127.0.0.1:8787/api/b1_extrair -H "Content-Type: application/json" \
-  -d '{"profile":"CLIENTE_PRD","entity":"BusinessPartners"}' > bp.json
+```json
+{
+  "mcpServers": {
+    "conector-ramo4s": {
+      "command": "node",
+      "args": ["C:\\Users\\<você>\\SPUBLIC-HARNESS\\conector-ramo4s\\src\\stdio.js"]
+    }
+  }
+}
 ```
 
-Docker: `docker build -t conector-ramo4s . && docker run -p 8787:8787 -e CONNECTOR_TOKEN=… -v $PWD/config.json:/app/config.json conector-ramo4s`.
-SAP BTP (Cloud Foundry): `manifest.yml` é um rascunho.
+Nesse modo todas as ferramentas ficam disponíveis para o Claude no app, e credenciais digitadas na chamada são aceitas. Certificado autoassinado no Service Layer: `tls.caFile` no perfil, ou `insecureTls: true` só em teste.
+
+## API REST e tela própria
+
+`GET /` (tela), `GET /health`, `GET /api/operacoes`, `POST /api/<operação>`, com `Authorization: Bearer <CONNECTOR_TOKEN>`. Sem `CONNECTOR_TOKEN` e sem OAuth, o servidor só sobe em 127.0.0.1.
+
+```bash
+curl -X POST https://<rota>/api/s4_testar_conexao -H "Authorization: Bearer $CONNECTOR_TOKEN" \
+  -H "Content-Type: application/json" -d '{"profile":"CLIENTEX_PRODUTOS"}'
+```
 
 ## Premissas e pendências (a confirmar)
 
-- Communication Arrangements: **SAP_COM_0009** (produtos, `API_PRODUCT_SRV`) e **SAP_COM_0008** (parceiros, `API_BUSINESS_PARTNER`). A confirmar no tenant.
-- Tabelas auxiliares: o S/4 Public não expõe CDS como I_Plant por padrão. É preciso um serviço OData com essas views (custom CDS + Custom Communication Scenario, ou uma API padrão de valores). O nome `ZR4S_AUX_SRV` é um exemplo.
+- Login dos consultores: usuários no `config.json` é provisório. O ideal é delegar ao Microsoft Entra ID ou ao SAP Cloud Identity Services da RAMO 4.
+- Perfis por consultor: hoje todo consultor logado usa todos os perfis. Falta limitar perfis por usuário (cliente A não vê cliente B).
+- Communication Arrangements: **SAP_COM_0009** (produtos, `API_PRODUCT_SRV`) e **SAP_COM_0008** (parceiros, `API_BUSINESS_PARTNER`).
+- Tabelas auxiliares: o S/4 Public não expõe CDS como I_Plant por padrão. É preciso um serviço OData com essas views (custom CDS + Custom Communication Scenario). O nome `ZR4S_AUX_SRV` é um exemplo.
 - Envio em lote: um POST por registro, em sequência. `$batch` fica para uma próxima versão se o volume exigir.
-- No BTP, alcançar um B1 on-premise exige SAP Cloud Connector + serviço de Connectivity; esta versão ainda não usa o proxy do Connectivity.
+- B1 direto (próxima versão): exige alcançar a rede do cliente (SAP Cloud Connector, VPN) ou o modo local.
 - Proxy corporativo de saída (HTTPS_PROXY) ainda não é suportado.
 
 ## Testes
@@ -99,4 +105,4 @@ SAP BTP (Cloud Foundry): `manifest.yml` é um rascunho.
 npm test
 ```
 
-Os testes sobem um servidor falso que imita o Service Layer (login, cookies B1SESSION/ROUTEID, `odata.nextLink`) e o S/4 (Basic auth, token CSRF, `__next`, erros OData) e cobrem REST, MCP remoto e perfis.
+Sobem um SAP falso (Service Layer e S/4 com Basic auth, CSRF, `__next`, erros OData) e cobrem as operações, a API REST, o MCP remoto e o fluxo OAuth completo como o claude.ai faz (descoberta, DCR, PKCE, login, token, refresh com rotação, tokens adulterados).
