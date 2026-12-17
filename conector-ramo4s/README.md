@@ -25,32 +25,38 @@ O artefato roda no navegador do claude.ai, que bloqueia `fetch` para servidores 
 - **Modo remoto.** O conector roda num servidor com HTTPS público (SAP BTP, nuvem da RAMO 4 ou DMZ do cliente) e é adicionado como conector personalizado no claude.ai. O claude.ai precisa alcançar a URL pela internet, então o B1 tem que estar acessível a partir desse servidor. **A confirmar:** o claude.ai exige OAuth ou URL sem autenticação para conectores personalizados; o token fixo (`CONNECTOR_TOKEN`) desta versão serve para a API REST e testes, mas provavelmente não para o cadastro no claude.ai.
 - **Sem artefato.** A tela própria do conector (`/`) faz tudo e troca arquivos com o extrator: baixa o JSON do B1 para importar, copia a tabela auxiliar para colar, e recebe o lote JSON copiado do extrator.
 
-## Instalação no computador do consultor (modo local)
+## Instalação no computador do consultor (modo local, Windows)
 
-```bash
-git clone https://github.com/diogoconte/SPUBLIC-HARNESS.git
-cd SPUBLIC-HARNESS/conector-ramo4s
-npm install
-copy config.example.json config.json   # e ajuste perfis
-```
+Pré-requisitos: [Node.js 20 ou mais novo](https://nodejs.org) e o app Claude desktop.
 
-No app Claude desktop, em Configurações → Desenvolvedor → Editar configuração (`claude_desktop_config.json`):
+1. Baixe o repositório e instale as dependências (PowerShell):
 
-```json
-{
-  "mcpServers": {
-    "conector-ramo4s": {
-      "command": "node",
-      "args": ["C:/caminho/SPUBLIC-HARNESS/conector-ramo4s/src/stdio.js"],
-      "env": {
-        "CONNECTOR_CONFIG": "C:/caminho/SPUBLIC-HARNESS/conector-ramo4s/config.json",
-        "B1_CLIENTE_PRD_PASSWORD": "…",
-        "S4_PRODUTOS_PASSWORD": "…"
-      }
-    }
-  }
-}
-```
+   ```powershell
+   cd C:\Users\<você>
+   git clone https://github.com/diogoconte/SPUBLIC-HARNESS.git
+   cd SPUBLIC-HARNESS\conector-ramo4s
+   npm install
+   ```
+
+2. No app Claude desktop, abra Configurações → Desenvolvedor → Editar configuração. Isso abre `%APPDATA%\Claude\claude_desktop_config.json`. Inclua:
+
+   ```json
+   {
+     "mcpServers": {
+       "conector-ramo4s": {
+         "command": "node",
+         "args": ["C:\\Users\\<você>\\SPUBLIC-HARNESS\\conector-ramo4s\\src\\stdio.js"]
+       }
+     }
+   }
+   ```
+
+3. Feche e abra o app Claude. Em Configurações → Desenvolvedor, o `conector-ramo4s` deve aparecer como em execução.
+4. Conecte a VPN do cliente, abra o extrator **no app Claude desktop**, preencha o Cadastro do projeto (com as senhas) e use “Testar conexão”. Na primeira chamada o app pede para liberar o conector para a página. O envio ao S/4 pede confirmação a cada vez.
+
+Nesse modo o artefato manda URL, usuário e senha digitados no Cadastro direto para o conector no seu computador; nada precisa de `config.json`. Perfis (abaixo) são opcionais e servem para a tela própria e o modo servidor.
+
+No artefato, o conector se chama `host:conector-ramo4s`. Por enquanto só o dono do artefato consegue usar conectores locais, e só no app desktop: no navegador os botões mostram a mensagem de conector indisponível.
 
 ## Perfis e senhas
 
