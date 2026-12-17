@@ -11,6 +11,7 @@ const db = (await ask('CompanyDB [SBODEMOBR_TST]: ')) || 'SBODEMOBR_TST';
 const user = (await ask('Usuário [manager]: ')) || 'manager';
 const pw = await ask('Senha: ', true);
 rl.close();
+console.log(`Enviando: CompanyDB=${db}, UserName=${user}, senha com ${pw.length} caracteres`);
 const res = await request(url, { method: 'POST', body: { CompanyDB: db, UserName: user, Password: pw }, tls: { insecure: true } });
 console.log('HTTP', res.status);
 console.log('Server:', res.headers.server || '(não informado)');
