@@ -28,7 +28,7 @@ export async function login(conn) {
     body: { CompanyDB: companyDb, UserName: user, Password: password },
     tls,
   });
-  if (res.status !== 200) throw new Error(`Login no Service Layer falhou: ${odataError(res)}`);
+  if (res.status !== 200) throw new Error(`Login no Service Layer falhou: ${odataError(res)}${res.headers.server ? ` [servidor: ${res.headers.server}]` : ''}`);
   return {
     cookie: cookieHeader(res.setCookies),
     sessionId: res.json?.SessionId,

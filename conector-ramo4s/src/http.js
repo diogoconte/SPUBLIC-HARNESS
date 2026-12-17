@@ -18,7 +18,7 @@ export function request(url, { method = 'GET', headers = {}, body, tls = {}, tim
   const u = new URL(url);
   const lib = u.protocol === 'http:' ? http : https;
   const payload = body === undefined ? undefined : (typeof body === 'string' ? body : JSON.stringify(body));
-  const h = { Accept: 'application/json', ...headers };
+  const h = { Accept: 'application/json, text/plain, */*', 'User-Agent': 'conector-ramo4s/0.2', ...headers };
   if (payload !== undefined) {
     h['Content-Type'] ??= 'application/json';
     h['Content-Length'] = Buffer.byteLength(payload);
