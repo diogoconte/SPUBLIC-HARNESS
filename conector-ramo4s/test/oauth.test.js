@@ -63,6 +63,7 @@ test('fluxo completo: DCR, login, token, chamada MCP e refresh', async () => {
   const challenge = crypto.createHash('sha256').update(verifier).digest('base64url');
   const auth = await fetch(`${base}/authorize?${form({ response_type: 'code', client_id: clientId, redirect_uri: CALLBACK, code_challenge: challenge, code_challenge_method: 'S256', state: 'st1', scope: 's4', resource: base + '/mcp' })}`, { redirect: 'manual' });
   assert.equal(auth.status, 200);
+  assert.match(auth.headers.get('content-security-policy'), /form-action 'self' https:\/\/claude\.ai;/, 'CSP precisa liberar o redirect para o claude.ai');
   const html = await auth.text();
   assert.match(html, /claude\.ai/);
   const reqTok = html.match(/name="req" value="([^"]+)"/)[1];

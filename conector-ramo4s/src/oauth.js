@@ -71,6 +71,14 @@ function userPasswordOk(user, pw) {
   return checkPassword(pw, stored || DUMMY) && Boolean(stored);
 }
 
+// O navegador aplica form-action também ao redirect que vem depois do POST do
+// login, então a origem do redirect_uri (ex.: https://claude.ai) precisa estar liberada.
+function loginCsp(redirectUri) {
+  let origin = '';
+  try { const u = new URL(redirectUri); if (/^https?:$/.test(u.protocol)) origin = ' ' + u.origin; } catch { /* sem origem extra */ }
+  return `default-src 'none'; style-src 'unsafe-inline'; form-action 'self'${origin}; frame-ancestors 'none'`;
+}
+
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 export function createOAuthProvider({ secret, resourceUrl }) {
@@ -133,7 +141,7 @@ ${error ? `<div class="err" role="alert">${esc(error)}</div>` : ''}
     async authorize(client, params, res) {
       const req = { typ: 'login', cid: client.client_id, redirectUri: params.redirectUri, cc: params.codeChallenge, state: params.state, scp: params.scopes || [], res: params.resource?.href || resourceUrl, exp: now() + LOGIN_TTL };
       req.token = sig.sign(req);
-      res.set('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'");
+      res.set('Content-Security-Policy', loginCsp(params.redirectUri));
       res.status(200).type('html').send(loginPage(req));
     },
 
@@ -144,7 +152,7 @@ ${error ? `<div class="err" role="alert">${esc(error)}</div>` : ''}
       req.token = body.req;
       const user = findUser(body.login);
       const ok = userPasswordOk(user, body.password) && !!user && !user.disabled;
-      if (!ok) return res.status(401).type('html').send(loginPage(req, 'Usuário ou senha incorretos.'));
+      if (!ok) return res.status(401).set('Content-Security-Policy', loginCsp(req.redirectUri)).type('html').send(loginPage(req, 'Usuário ou senha incorretos.'));
       sweep();
       const code = crypto.randomBytes(32).toString('base64url');
       codes.set(code, { cid: req.cid, redirectUri: req.redirectUri, cc: req.cc, scp: req.scp, res: req.res, sub: user.login, exp: now() + CODE_TTL });
