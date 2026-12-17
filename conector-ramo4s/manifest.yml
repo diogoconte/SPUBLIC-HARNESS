@@ -15,4 +15,4 @@ applications:
       NODE_ENV: production
       CONNECTOR_CONFIG: btp/config.btp.json
       PUBLIC_URL: https://r4s-conector-ramo4s.cfapps.us10-001.hana.ondemand.com
-      SERVER_TOOLS: listar_perfis,s4_testar_conexao,s4_ler_tabela,s4_enviar_registros
+      SERVER_TOOLS: listar_perfis,b1_testar_conexao,b1_extrair,s4_testar_conexao,s4_ler_tabela,s4_enviar_registros

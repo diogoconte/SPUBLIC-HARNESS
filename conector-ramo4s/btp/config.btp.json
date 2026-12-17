@@ -1,8 +1,23 @@
 {
-  "allowedHosts": ["*.s4hana.cloud.sap"],
-  "users": [
-    { "login": "djo", "name": "Djo", "passwordEnv": "R4S_USER_DJO" }
+  "allowedHosts": [
+    "*.s4hana.cloud.sap",
+    "solucoes.ramo.com.br"
   ],
+  "users": [
+    {
+      "login": "djo",
+      "name": "Djo",
+      "passwordEnv": "R4S_USER_DJO"
+    }
+  ],
+  "b1": {
+    "RAMO_B1": {
+      "url": "https://solucoes.ramo.com.br:444/b1s/v2",
+      "companyDbEnv": "RAMO_B1_COMPANYDB",
+      "userEnv": "RAMO_B1_USER",
+      "passwordEnv": "RAMO_B1_PASSWORD"
+    }
+  },
   "s4": {
     "MY404561_PRODUTOS": {
       "tenant": "https://my404561-api.s4hana.cloud.sap",

@@ -10,7 +10,7 @@ before(async () => {
   mock = await startMock();
   cfgFile = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'r4c-')), 'config.json');
   fs.writeFileSync(cfgFile, JSON.stringify({
-    b1: { DEMO: { url: `${mock.base}/b1s/v1`, companyDb: 'SBO_DEMO', user: 'manager', passwordEnv: 'T_B1_PW' } },
+    b1: { DEMO: { url: `${mock.base}/b1s/v1`, companyDb: 'SBO_DEMO', user: 'manager', passwordEnv: 'T_B1_PW' }, ENVS: { url: `${mock.base}/b1s/v1`, companyDbEnv: 'T_B1_DB', userEnv: 'T_B1_USER', passwordEnv: 'T_B1_PW' } },
     s4: {
       PROD: { tenant: mock.base, servicePath: '/sap/opu/odata/sap/API_PRODUCT_SRV', user: 'COMM', passwordEnv: 'T_S4_PW' },
       AUX: { tenant: mock.base, servicePath: '/sap/opu/odata/sap/ZAUX', user: 'COMM', passwordEnv: 'T_S4_PW' },
@@ -18,6 +18,8 @@ before(async () => {
   }));
   process.env.CONNECTOR_CONFIG = cfgFile;
   process.env.T_B1_PW = 'b1pw';
+  process.env.T_B1_DB = 'SBO_X';
+  process.env.T_B1_USER = 'manager';
   process.env.T_S4_PW = 'pw';
 });
 after(() => mock.server.close());
@@ -113,4 +115,12 @@ test('Config: listar perfis não expõe senha', async () => {
   const r = await runOperation('listar_perfis', {});
   assert.equal(r.b1[0].name, 'DEMO');
   assert.ok(!JSON.stringify(r).includes('b1pw'));
+});
+
+test('B1: perfil com base e usuário em variáveis de ambiente', async () => {
+  const { runOperation } = await ops();
+  const r = await runOperation('b1_testar_conexao', { profile: 'ENVS' });
+  assert.equal(r.ok, true);
+  const p = await runOperation('listar_perfis', {});
+  assert.deepEqual(p.b1.find((x) => x.name === 'ENVS'), { name: 'ENVS', url: `${mock.base}/b1s/v1`, companyDb: 'SBO_X', user: 'manager' });
 });

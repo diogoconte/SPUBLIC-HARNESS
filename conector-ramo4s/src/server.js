@@ -35,7 +35,8 @@ const OAUTH_SECRET = process.env.OAUTH_SECRET || '';
 const OAUTH = Boolean(PUBLIC_URL && OAUTH_SECRET);
 const LOCAL = ['127.0.0.1', 'localhost', '::1'].includes(HOST);
 
-// Ferramentas expostas no servidor. Primeira versão: só S/4 (o B1 entra por arquivo JSON).
+// Ferramentas expostas no servidor (padrão: só S/4). Para o B1, o Service Layer precisa
+// ser alcançável pelo servidor; inclua b1_testar_conexao,b1_extrair em SERVER_TOOLS.
 const TOOLS = (process.env.SERVER_TOOLS || 'listar_perfis,s4_testar_conexao,s4_ler_tabela,s4_enviar_registros')
   .split(',').map((s) => s.trim()).filter((s) => OPERATIONS[s]);
 
