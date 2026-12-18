@@ -1,0 +1,25 @@
+{
+  "name": "conector-ramo4s",
+  "version": "0.2.0",
+  "description": "Conector RAMO4S: ponte entre o extrator (claude.ai), o SAP Business One Service Layer e o SAP S/4HANA Cloud Public Edition.",
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=20"
+  },
+  "bin": {
+    "conector-ramo4s-mcp": "src/stdio.js"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "mcp": "node src/stdio.js",
+    "test": "node --test test/*.test.js",
+    "hash-password": "node src/hash-password.js"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "express": "^5.3.0",
+    "express-rate-limit": "^8.7.6",
+    "zod": "^3.25.0"
+  }
+}
