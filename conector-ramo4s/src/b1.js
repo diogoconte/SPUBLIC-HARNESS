@@ -29,8 +29,13 @@ export async function login(conn) {
     tls,
   });
   if (res.status !== 200) throw new Error(`Login no Service Layer falhou: ${odataError(res)}${res.headers.server ? ` [servidor: ${res.headers.server}]` : ''}`);
+  // Alguns gateways na frente do Service Layer não repassam o Set-Cookie: nesse caso
+  // montamos o cookie B1SESSION a partir do SessionId devolvido no corpo.
+  let cookie = cookieHeader(res.setCookies);
+  if (!/(^|;\s*)B1SESSION=/.test(cookie) && res.json?.SessionId) cookie = [cookie, `B1SESSION=${res.json.SessionId}`].filter(Boolean).join('; ');
   return {
-    cookie: cookieHeader(res.setCookies),
+    cookieNames: res.setCookies.map((c) => c.split('=')[0]),
+    cookie,
     sessionId: res.json?.SessionId,
     version: res.json?.Version,
     timeoutMin: res.json?.SessionTimeout,
@@ -74,7 +79,7 @@ export async function extract(conn, { entity, select, filter, pageSize = 500, ma
         tls: conn.tls,
         timeoutMs: 120000,
       });
-      if (res.status !== 200) throw new Error(`Leitura de ${entity} falhou na página ${pages + 1}: ${odataError(res)}`);
+      if (res.status !== 200) throw new Error(`Leitura de ${entity} falhou na página ${pages + 1}: ${odataError(res)}${res.status === 401 ? ` [cookies recebidos no login: ${s.cookieNames.join(', ') || 'nenhum'}]` : ''}`);
       value.push(...(res.json?.value || []));
       pages++;
       const link = res.json?.['odata.nextLink'] ?? res.json?.['@odata.nextLink'];

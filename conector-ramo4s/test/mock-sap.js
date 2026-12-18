@@ -20,12 +20,12 @@ export function startMock() {
         if (b.Password !== 'b1pw') return json(res, 401, { error: { code: -304, message: { lang: 'en-us', value: 'Fail to get DB Credentials' } } });
         const sid = 'S' + Math.random();
         state.sessions.add(sid);
-        return json(res, 200, { SessionId: sid, Version: '1000190', SessionTimeout: 30 }, { 'Set-Cookie': [`B1SESSION=${sid}; path=/b1s; HttpOnly`, 'ROUTEID=.node1; path=/b1s'] });
+        return json(res, 200, { SessionId: sid, Version: '1000190', SessionTimeout: 30 }, state.noCookies ? {} : { 'Set-Cookie': [`B1SESSION=${sid}; path=/b1s; HttpOnly`, 'ROUTEID=.node1; path=/b1s'] });
       }
       if (p === '/b1s/v1/Logout') { state.sessions.delete((req.headers.cookie || '').match(/B1SESSION=([^;]+)/)?.[1]); res.writeHead(204); return res.end(); }
       if (p === '/b1s/v1/Items') {
         const sid = (req.headers.cookie || '').match(/B1SESSION=([^;]+)/)?.[1];
-        if (!state.sessions.has(sid) || !/ROUTEID/.test(req.headers.cookie)) return json(res, 401, { error: { message: { value: 'Invalid session' } } });
+        if (!state.sessions.has(sid) || (!state.noCookies && !/ROUTEID/.test(req.headers.cookie))) return json(res, 401, { error: { message: { value: 'Invalid session' } } });
         const size = Number((req.headers.prefer || '').match(/maxpagesize=(\d+)/)?.[1] || 20);
         const skip = Number(u.searchParams.get('$skip') || 0);
         state.lastItemsQuery = u.search;

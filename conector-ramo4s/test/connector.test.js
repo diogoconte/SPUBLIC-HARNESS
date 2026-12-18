@@ -124,3 +124,12 @@ test('B1: perfil com base e usuário em variáveis de ambiente', async () => {
   const p = await runOperation('listar_perfis', {});
   assert.deepEqual(p.b1.find((x) => x.name === 'ENVS'), { name: 'ENVS', url: `${mock.base}/b1s/v1`, companyDb: 'SBO_X', user: 'manager' });
 });
+
+test('B1: gateway sem Set-Cookie usa o SessionId do corpo', async () => {
+  const { runOperation } = await ops();
+  mock.state.noCookies = true;
+  try {
+    const r = await runOperation('b1_extrair', { profile: 'DEMO', entity: 'Items' });
+    assert.equal(r.count, 7);
+  } finally { mock.state.noCookies = false; }
+});
